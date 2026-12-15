@@ -309,6 +309,41 @@ def verify_one(tool: dict, resolved: Dict[str, Any], find_java=None) -> Dict[str
             if "server.py" in filenames and "ida_pro_mcp" in dirpath:
                 found = True
                 break
+        if not found:
+            # 兼容独立虚拟环境（SEEP_IDA_PYTHON / SEEP_EXTRA_TOOLBOX / 已配置的 OMP mcp.json / 仓库自带 venv）
+            ida_py_cands = [os.environ.get("SEEP_IDA_PYTHON", "")]
+            extra_tb = os.environ.get("SEEP_EXTRA_TOOLBOX", "").strip()
+            if extra_tb:
+                ida_py_cands.extend([
+                    os.path.join(extra_tb, "mcp", "ida-pro-mcp", "venv", "Scripts", "python.exe"),
+                    os.path.join(extra_tb, "mcp", "rea", "ida-venv", "Scripts", "python.exe"),
+                ])
+            omp_mcp = os.path.join(os.path.expanduser("~"), ".omp", "agent", "mcp.json")
+            if os.path.isfile(omp_mcp):
+                try:
+                    with open(omp_mcp, "r", encoding="utf-8-sig") as fh:
+                        mcfg = json.load(fh)
+                    ida_cmd = ((mcfg.get("mcpServers") or {}).get("ida") or {}).get("command")
+                    if isinstance(ida_cmd, str) and ida_cmd.strip():
+                        ida_py_cands.append(ida_cmd.strip())
+                except Exception:
+                    pass
+            ida_py_cands.append(
+                os.path.join(find_repo_root(), "Tool", "mcp", "Tool", "safe", "ida-pro-mcp", ".venv", "Scripts", "python.exe")
+            )
+            for ipy in ida_py_cands:
+                if ipy and os.path.isfile(ipy):
+                    try:
+                        proc = subprocess.run(
+                            [ipy, "-c", "import ida_pro_mcp"],
+                            capture_output=True, encoding="utf-8", errors="replace",
+                            timeout=10, stdin=subprocess.DEVNULL,
+                        )
+                        if proc.returncode == 0:
+                            found = True
+                            break
+                    except Exception:
+                        pass
         if found:
             resolved["verified"] = True
             resolved["detail"] = "ida.exe + ida_pro_mcp 就绪"

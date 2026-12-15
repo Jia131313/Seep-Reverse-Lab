@@ -112,7 +112,7 @@ WEB_SCRIPT_DIR = os.path.join(os.path.dirname(BASE_DIR), "scripts", "web")
 
 
 def _resolve_web_tool(name: str) -> Optional[str]:
-    """解析 Web 工具箱内工具路径（真实 exe 优先于 .cmd 垫片 → 系统 PATH）。"""
+    """解析 Web 工具箱内工具路径（真实 exe 优先于 .cmd 垫片 → 扩展工具箱 → 系统 PATH）。"""
     exe = f"{name}.exe"
     candidates = [
         os.path.join(WEB_TOOLBOX_DIR, "ffmpeg", "bin", exe),
@@ -120,6 +120,13 @@ def _resolve_web_tool(name: str) -> Optional[str]:
         os.path.join(WEB_TOOLBOX_DIR, "bin", f"{name}.cmd"),
         os.path.join(WEB_TOOLBOX_DIR, exe),
     ]
+    extra_tb = os.environ.get("SEEP_EXTRA_TOOLBOX", "").strip()
+    if extra_tb:
+        candidates.extend([
+            os.path.join(extra_tb, "pentest", "bin", exe),
+            os.path.join(extra_tb, "bin", f"{name}.bat"),
+            os.path.join(extra_tb, "bin", exe),
+        ])
     for c in candidates:
         if os.path.isfile(c):
             return c
@@ -183,13 +190,26 @@ def _run_web_script(script_name: str, args: List[str], timeout: int = 600) -> Tu
 
 
 def _resolve_android_tool(name: str) -> Optional[str]:
-    """解析 Android 外部工具箱内工具路径（bin 垫片 → venv → aotopsy → platform-tools → 系统 PATH）。"""
+    """解析 Android 外部工具箱内工具路径（bin 垫片 → venv → OMP 工具箱 → 仓库自带 → 扩展工具箱 → 系统 PATH）。"""
+    omp_android = os.path.join(os.path.expanduser("~"), ".omp", "agent", "seep-toolbox", "android")
+    repo_aotopsy = os.path.normpath(os.path.join(BASE_DIR, "..", "aotopsy"))
     candidates = [
         os.path.join(ANDROID_TOOLBOX_DIR, "bin", f"{name}.cmd"),
         os.path.join(ANDROID_TOOLBOX_DIR, "frida-env", "Scripts", f"{name}.exe"),
         os.path.join(ANDROID_TOOLBOX_DIR, "aotopsy", f"{name}.exe"),
         os.path.join(ANDROID_TOOLBOX_DIR, "platform-tools", f"{name}.exe"),
+        os.path.join(omp_android, "venv", "Scripts", f"{name}.exe"),
+        os.path.join(omp_android, "bin", f"{name}.cmd"),
+        os.path.join(repo_aotopsy, f"{name}.exe"),
+        os.path.join(repo_aotopsy, name),
     ]
+    extra_tb = os.environ.get("SEEP_EXTRA_TOOLBOX", "").strip()
+    if extra_tb:
+        candidates.extend([
+            os.path.join(extra_tb, "frida", "venv", "Scripts", f"{name}.exe"),
+            os.path.join(extra_tb, "bin", f"{name}.bat"),
+            os.path.join(extra_tb, "bin", f"{name}.exe"),
+        ])
     for c in candidates:
         if os.path.isfile(c):
             return c
@@ -720,13 +740,19 @@ def seep_r2_asm(code_or_hex: str, arch: str = "x86", bits: int = 64, disasm: boo
 #      且拒绝覆盖输入文件（exe-reverse 的 O3「不声称未验证产物」在工具层兜底）。
 
 def _resolve_exe_reverse_scripts() -> Optional[str]:
-    """定位 exe-reverse 的 scripts 目录（兼容工作台内嵌、上游镜像与已安装技能三种布局）。"""
+    """定位 exe-reverse 的 scripts 目录（兼容工作台内嵌、上游镜像、OMP 与 Pi 已安装技能布局）。"""
+    agent_dir = os.environ.get("SEEP_AGENT_DIR") or os.environ.get("PI_CODING_AGENT_DIR")
     candidates = [
         os.path.join(BASE_DIR, "..", "skill", "exe-reverse", "scripts"),
         os.path.join(BASE_DIR, "..", "upstream", "exe-reverse", "skills", "exe-reverse", "scripts"),
         os.path.join(BASE_DIR, "..", "..", "Tool", "skill", "exe-reverse", "scripts"),
-        os.path.join(os.path.expanduser("~"), ".pi", "agent", "skills", "exe-reverse", "scripts"),
     ]
+    if agent_dir:
+        candidates.append(os.path.join(agent_dir, "skills", "exe-reverse", "scripts"))
+    candidates.extend([
+        os.path.join(os.path.expanduser("~"), ".omp", "agent", "skills", "exe-reverse", "scripts"),
+        os.path.join(os.path.expanduser("~"), ".pi", "agent", "skills", "exe-reverse", "scripts"),
+    ])
     for c in candidates:
         p = os.path.normpath(c)
         if os.path.isfile(os.path.join(p, "peutil.py")):
@@ -754,8 +780,9 @@ def _run_pe_script(script: str, args: List[str], timeout: int = 180) -> str:
     if not EXE_REV_SCRIPTS:
         return ("[ERROR]: exe-reverse scripts not found. Expected one of:\n"
                 "  <root>/Tool/skill/exe-reverse/scripts\n"
+                "  ~/.omp/agent/skills/exe-reverse/scripts\n"
                 "  ~/.pi/agent/skills/exe-reverse/scripts\n"
-                "Run: powershell -File setup/install-pi.ps1")
+                "Run: powershell -File setup/install-omp.ps1")
     path = os.path.join(EXE_REV_SCRIPTS, script)
     if not os.path.isfile(path):
         return f"[ERROR]: script missing: {path}"

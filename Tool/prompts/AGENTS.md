@@ -1,4 +1,4 @@
-# AGENTS.md — 通用执行协议（Pi Agent / DeepSeek Harness）
+# AGENTS.md — 通用执行协议（OMP / Pi Agent / DeepSeek Harness）
 
 > **本文件是中性底座，每个会话无条件加载。它只回答三件事：**
 > ① 怎么部署 / 更新 / 卸载；② 怎么开启作战模式；③ 非作战模式下禁止做什么。
@@ -40,14 +40,15 @@
 ### 状态机制（会话级内存，不是磁盘文件）
 
 ```
-实现：~/.pi/agent/extensions/security-audit-interceptor.ts
+OMP 实现：~/.omp/agent/extensions/security-audit-interceptor.ts（兼容 ~/.pi/agent/...）
 变量：let isLabSessionActive = false
 ```
 
-- **仅当前会话生效**：在 A 窗口输入 `lab：`，B 窗口完全不受影响；
-- **新会话默认关闭**：`session_start` 钩子强制复位为 `false`；
+- **仅当前会话生效**：在 A 窗口输入 `lab：`（或 `/lab on`），B 窗口完全不受影响；
+- **新会话默认关闭**：`session_start` / `session_switch` / `session_clear` 钩子强制复位为 `false`；
 - **进程退出即销毁**：不写任何磁盘标志，不会残留到明天；
-- **上下文压缩不丢**：状态在扩展进程内存里，与对话历史长度无关。
+- **上下文压缩不丢**：状态在扩展进程内存里，与对话历史长度无关；
+- **OMP 专属终端命令**：`/lab`（开关/查看状态）、`/seep-status [--verify]`（工具链四态）、`/seep-check`（一键体检）、`/seep-safe`（切换评审改写与 L1 日志）。
 
 ### 开启前后行为对比
 
@@ -81,13 +82,14 @@
 
 ---
 
-## 三、 DSH 的等价实现（Pi 之外只有它）
+## 三、 各 Agent 的等价实现（OMP / Pi / DSH）
 
 上面第一、二节的规则**对所有 Agent 都适用**，但落地机制不同：
 
+- **OMP (`oh-my-pi`)**：`~/.omp/agent/extensions/security-audit-interceptor.ts` 在代码层实现状态机（完整适配 OMP `string[]` block 系统提示词与 `InputEventResult` 协议），用户输入 `lab：` 或 `/lab on` 时自动把 `~/.omp/agent/seep-system.md` 注入系统提示词并在状态栏显示 `Seep Lab: ON`。**你不需要做任何额外动作。**
 - **Pi Agent**：`~/.pi/agent/extensions/security-audit-interceptor.ts` 在代码层实现状态机，
   用户输入 `lab：` 时自动把 `seep-system.md` 注入系统提示词。**你不需要做任何额外动作。**
-- **DeepSeek Harness（DSH）**：没有这个扩展（它的 lab 闸门是插件里的 JS 实现，不是 pi 的 TS 扩展），
+- **DeepSeek Harness（DSH）**：没有这个扩展（它的 lab 闸门是插件里的 JS 实现，不是 TS 扩展），
   所以上面那句“由扩展动态注入”在你这里**不会自动发生**。你必须自己做三件事：
 
 ### 规则一：`lab：` 时自己去读纪律文件
@@ -121,8 +123,11 @@ G-Auth 授权门、配套资源路径、MCP 联动规约），把其中全部内
 当用户要求"部署当前工作台""安装环境""按文档部署"时，执行：
 
 ```powershell
-cd setup
-powershell -ExecutionPolicy Bypass -File .\install.ps1
+# OMP (oh-my-pi) 一键部署（推荐）
+powershell -ExecutionPolicy Bypass -File .\setup\install-omp.ps1
+
+# 传统 Pi / DSH 全量部署
+powershell -ExecutionPolicy Bypass -File .\setup\install.ps1
 ```
 
 Linux / macOS：`chmod +x setup/install.sh && ./setup/install.sh`
@@ -131,6 +136,10 @@ Linux / macOS：`chmod +x setup/install.sh && ./setup/install.sh`
 当用户说"更新工作台""拉取最新版本""新版怎么升"时，**不要**让用户重新克隆，直接执行：
 
 ```powershell
+# OMP (oh-my-pi) 隔离更新（推荐，绝不触碰 ~/.pi）
+powershell -ExecutionPolicy Bypass -File .\setup\update-omp.ps1
+
+# 传统 Pi / DSH 更新
 powershell -ExecutionPolicy Bypass -File .\setup\update.ps1
 ```
 
@@ -145,6 +154,10 @@ powershell -ExecutionPolicy Bypass -File .\setup\update.ps1
 当用户说"卸载工作台""怎么彻底删除""不想要了怎么清理"时：
 
 ```powershell
+# OMP 专属卸载（支持 -DryRun 预览与 -Restore 还原）
+powershell -ExecutionPolicy Bypass -File .\setup\uninstall-omp.ps1 -DryRun
+
+# 传统 Pi / DSH 卸载
 powershell -ExecutionPolicy Bypass -File .\setup\uninstall.ps1
 ```
 
@@ -167,7 +180,8 @@ powershell -ExecutionPolicy Bypass -File .\setup\sync-upstream.ps1 -Target all
 - 用户发送 `check` / `doctor` / `检查环境` 时，立即执行：
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\setup\verify.ps1 -Detailed
+# OMP 完整体检（含 64 项核心基准 + OMP 专属接线校验）
+powershell -NoProfile -ExecutionPolicy Bypass -File .\setup\verify-omp.ps1 -Detailed
 ```
 
 （非 Windows 环境：`python Tool/mcp/test_seep_mcp.py`）
@@ -191,6 +205,7 @@ G-Auth 授权门、配套资源路径、MCP 联动规约。
 
 | Agent | 纪律文件位置 | 怎么加载 |
 | :--- | :--- | :--- |
+| OMP (`oh-my-pi`) | `~/.omp/agent/seep-system.md` | 扩展自动按 block 注入，支持 `/lab` 与状态栏显示 |
 | Pi Agent | `~/.pi/agent/seep-system.md` | 扩展自动注入，无需你干预 |
 | DSH | `<仓库>/Tool/prompts/SYSTEM.md` | 插件会自动注入；读不到时**你自己读**（见第三节规则一） |
 

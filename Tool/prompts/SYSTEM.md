@@ -204,15 +204,16 @@ seep_kb_search(query="信号描述")  或  reverselab/kb 全文检索
 
 ## MCP 工具链与 IDA Pro 联动规约
 
-### 已注册的 MCP（3 个）
+### 已注册的 MCP（3~4 个）
 
 | MCP | 工具数 | 用途 | 依赖 |
 | :--- | :---: | :--- | :--- |
 | **seep** | **38** | 二进制逆向（Radare2）+ PE + APK 逆向（JADX/Apktool）+ Web/流媒体 + 知识库检索 | radare2 / jadx / apktool / ffmpeg |
+| **js-reverse** | **~24** | Web 侧 JS 签名链路追踪、断点与运行态取证（内建反检测） | node |
 | **ida** | **~243** | IDA 全套分析链（反编译 / 交叉引用 / 结构体恢复） | **需自备 IDA Pro** |
-| **playwright** | — | 浏览器自动化（Web 审计 / JS 逆向） | npx |
+| **playwright / omp 内置浏览器** | — | 浏览器自动化（Web 审计 / 页面交互） | omp `eval` browser 或 playwright MCP |
 
-**配置位置**：`~/.pi/agent/mcp.json`（由 `setup/install-pi.ps1` 生成）
+**配置位置**：`~/.omp/agent/mcp.json`（由 `setup/install-omp.ps1` 生成；兼容 `~/.pi/agent/mcp.json`）
 **完整说明**：见分享包 `Tool/docs/MCP-SETUP.md`
 
 ### 启动自检（不确定 MCP 是否就绪时先跑）
@@ -227,8 +228,8 @@ seep_kb_search(query="信号描述")  或  reverselab/kb 全文检索
 当用户提及"用 IDA 分析 X"或给出 ELF/PE/SO/DLL 时：
 
 1. **定位目标文件**（.exe / .dll / .so / .elf）
-2. **读取 IDA 路径** —— 从 `~/.pi/agent/mcp.json` 的 `mcpServers.ida.command` 解析出
-   IDA Python 路径，反推 IDA 安装目录。**严禁硬编码路径**（每台机器安装位置不同）
+2. **读取 IDA 路径** —— 从 `~/.omp/agent/mcp.json`（或 `~/.pi/agent/mcp.json`）的 `mcpServers.ida.command` / `env.IDADIR` 解析出
+   IDA Python 与安装目录。**严禁硬编码路径**（每台机器安装位置不同）
 3. **唤醒 IDA** 并以命令行参数挂载目标文件
 4. **轮询就绪** —— 检测 IDA MCP 服务端口（默认 `127.0.0.1:13337`，以 mcp.json 配置为准）
 5. **走 ida MCP 分析链** —— 函数枚举 → 反编译 → 交叉引用 → 关键路径提取

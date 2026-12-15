@@ -47,6 +47,8 @@
         "py"
       ],
       "candidates": [
+        "~/.omp/agent/seep-venv/Scripts/python.exe",
+        "~/.omp/agent/seep-venv/bin/python",
         "~/.pi/agent/seep-venv/Scripts/python.exe",
         "~/.pi/agent/seep-venv/bin/python",
         "%LOCALAPPDATA%/Programs/Python/Python312/python.exe",
@@ -231,9 +233,14 @@
       "env": "SEEP_IDA_ROOT",
       "candidates": [
         "%ProgramFiles%/IDA Pro",
-        "%ProgramFiles%/IDA Professional 9.0",
-        "%ProgramFiles%/IDA Pro 9.4",
         "%ProgramFiles%/IDA Professional 9.4",
+        "%ProgramFiles%/IDA Pro 9.4",
+        "%ProgramFiles%/IDA Professional 9.3",
+        "%ProgramFiles%/IDA Pro 9.3",
+        "%ProgramFiles%/IDA Professional 9.2",
+        "%ProgramFiles%/IDA Pro 9.2",
+        "%ProgramFiles%/IDA Professional 9.1",
+        "%ProgramFiles%/IDA Professional 9.0",
         "%ProgramFiles%/IDA Free",
         "D:/Tool/IDA Pro",
         "C:/IDA Pro",
@@ -315,6 +322,12 @@
       "path_names": [
         "frida"
       ],
+      "candidates": [
+        "{env:SEEP_EXTRA_TOOLBOX}/frida/venv/Scripts/frida.exe",
+        "{env:SEEP_EXTRA_TOOLBOX}/bin/frida.bat",
+        "~/.omp/agent/seep-toolbox/android/bin/frida.cmd",
+        "~/.omp/agent/seep-toolbox/android/venv/Scripts/frida.exe"
+      ],
       "verify": {
         "kind": "version",
         "args": [
@@ -337,6 +350,11 @@
       ],
       "path_names": [
         "objection"
+      ],
+      "candidates": [
+        "~/.omp/agent/seep-toolbox/android/venv/Scripts/objection.exe",
+        "~/.omp/agent/seep-toolbox/android/bin/objection.cmd",
+        "{env:SEEP_EXTRA_TOOLBOX}/frida/venv/Scripts/objection.exe"
       ],
       "verify": {
         "kind": "version",
@@ -361,6 +379,11 @@
       "path_names": [
         "apkid"
       ],
+      "candidates": [
+        "~/.omp/agent/seep-toolbox/android/venv/Scripts/apkid.exe",
+        "~/.omp/agent/seep-toolbox/android/bin/apkid.cmd",
+        "{env:SEEP_EXTRA_TOOLBOX}/frida/venv/Scripts/apkid.exe"
+      ],
       "verify": {
         "kind": "version",
         "args": [
@@ -382,6 +405,11 @@
       ],
       "path_names": [
         "frida-dexdump"
+      ],
+      "candidates": [
+        "~/.omp/agent/seep-toolbox/android/venv/Scripts/frida-dexdump.exe",
+        "~/.omp/agent/seep-toolbox/android/bin/frida-dexdump.cmd",
+        "{env:SEEP_EXTRA_TOOLBOX}/frida/venv/Scripts/frida-dexdump.exe"
       ],
       "verify": {
         "kind": "version",
@@ -426,6 +454,10 @@
       "path_names": [
         "nuclei"
       ],
+      "candidates": [
+        "{env:SEEP_EXTRA_TOOLBOX}/pentest/bin/nuclei.exe",
+        "{env:SEEP_EXTRA_TOOLBOX}/bin/nuclei.bat"
+      ],
       "verify": {
         "kind": "version",
         "args": [
@@ -442,6 +474,10 @@
       "purpose": "目录 / 参数爆破",
       "path_names": [
         "ffuf"
+      ],
+      "candidates": [
+        "{env:SEEP_EXTRA_TOOLBOX}/pentest/bin/ffuf.exe",
+        "{env:SEEP_EXTRA_TOOLBOX}/bin/ffuf.bat"
       ],
       "verify": {
         "kind": "version",

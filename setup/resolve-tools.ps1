@@ -211,15 +211,55 @@ function Resolve-OneTool {
     }
 
     # 解析层顺序：注册表可用 chain 字段覆盖（例如 python 要优先找 venv 而不是 PATH 垫片）
-    $chain = @('env', 'bundled', 'cache', 'path', 'candidates')
+    $chain = @('user', 'env', 'bundled', 'cache', 'path', 'candidates')
     if ($ToolDef.PSObject.Properties.Name -contains 'chain' -and $ToolDef.chain) {
         $chain = @($ToolDef.chain)
+        if ($chain -notcontains 'user') { $chain = @('user') + $chain }
+    }
+
+    # 读取人工指定路径（setup/tool-paths.local.json，与 Python 版 tool_resolver.py 对齐）
+    $userPaths = @{}
+    $userPathsFile = Join-Path $ScriptDir 'tool-paths.local.json'
+    if (Test-Path -LiteralPath $userPathsFile) {
+        try {
+            $upObj = Get-Content -LiteralPath $userPathsFile -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($upObj.tools) {
+                foreach ($prop in $upObj.tools.PSObject.Properties) {
+                    if ($prop.Value -and -not [string]::IsNullOrWhiteSpace([string]$prop.Value)) {
+                        $userPaths[$prop.Name] = [string]$prop.Value
+                    }
+                }
+            }
+        }
+        catch { }
     }
 
     foreach ($layer in $chain) {
         if ($result.path) { break }
 
         switch ($layer) {
+
+            'user' {
+                if (-not $userPaths.ContainsKey($id)) { break }
+                $expanded = Expand-Token -Pattern $userPaths[$id]
+                if (-not (Test-Path -LiteralPath $expanded)) {
+                    $result.warn += ('tool-paths.local.json 里 {0} 的路径不存在: {1}' -f $id, $expanded)
+                    break
+                }
+                if ((Get-Item -LiteralPath $expanded).PSIsContainer) {
+                    foreach ($c in (Get-RootCandidates -ToolDef $ToolDef -ToolRoot $expanded)) {
+                        if ($c -and (Test-Path -LiteralPath $c) -and -not (Get-Item -LiteralPath $c).PSIsContainer) {
+                            $result.path = (Resolve-Path -LiteralPath $c).Path
+                            $result.source = 'user'
+                            break
+                        }
+                    }
+                }
+                else {
+                    $result.path = (Resolve-Path -LiteralPath $expanded).Path
+                    $result.source = 'user'
+                }
+            }
 
             'env' {
                 if (-not ($ToolDef.PSObject.Properties.Name -contains 'env')) { break }
@@ -384,11 +424,40 @@ function Test-ToolVerify {
                 $Resolved.detail = 'ida.exe 不存在'
                 return $Resolved
             }
-            # IDA 自带 Python 能 import ida_pro_mcp 才算「真的能联动」
+            # IDA 自带 Python 或独立 ida-pro-mcp venv 能 import ida_pro_mcp 才算「真的能联动」
             $idaRoot = Split-Path -Parent $exe
             $srv = Get-ChildItem -LiteralPath $idaRoot -Recurse -Filter 'server.py' -ErrorAction SilentlyContinue |
                 Where-Object { $_.FullName -match 'ida_pro_mcp' } | Select-Object -First 1
-            if ($srv) {
+            $idaReady = [bool]$srv
+            if (-not $idaReady) {
+                $idaPyCands = @($env:SEEP_IDA_PYTHON)
+                if (-not [string]::IsNullOrWhiteSpace($env:SEEP_EXTRA_TOOLBOX)) {
+                    $extraTb = $env:SEEP_EXTRA_TOOLBOX.Trim()
+                    $idaPyCands += @(
+                        (Join-Path $extraTb 'mcp\ida-pro-mcp\venv\Scripts\python.exe'),
+                        (Join-Path $extraTb 'mcp\rea\ida-venv\Scripts\python.exe')
+                    )
+                }
+                $ompMcpFile = Join-Path $env:USERPROFILE '.omp\agent\mcp.json'
+                if (Test-Path -LiteralPath $ompMcpFile) {
+                    try {
+                        $mRaw = [System.IO.File]::ReadAllText($ompMcpFile, [System.Text.Encoding]::UTF8)
+                        if ($mRaw.Length -gt 0 -and [int]$mRaw[0] -eq 0xFEFF) { $mRaw = $mRaw.Substring(1) }
+                        $mObj = $mRaw | ConvertFrom-Json
+                        if ($mObj.mcpServers -and $mObj.mcpServers.ida -and $mObj.mcpServers.ida.command) {
+                            $idaPyCands += [string]$mObj.mcpServers.ida.command
+                        }
+                    } catch { }
+                }
+                $idaPyCands += (Join-Path $Root 'Tool\mcp\Tool\safe\ida-pro-mcp\.venv\Scripts\python.exe')
+                foreach ($ipy in ($idaPyCands | Select-Object -Unique)) {
+                    if ($ipy -and (Test-Path -LiteralPath $ipy)) {
+                        $pChk = Invoke-Capture -Exe $ipy -ArgList @('-c', 'import ida_pro_mcp') -TimeoutSec 10
+                        if ($pChk.Ok) { $idaReady = $true; break }
+                    }
+                }
+            }
+            if ($idaReady) {
                 $Resolved.verified = $true
                 $Resolved.detail = 'ida.exe + ida_pro_mcp 就绪'
             }

@@ -43,13 +43,26 @@ function Resolve-AndroidTool {
     )
 
     $root = Get-AndroidToolboxRoot
+    $ompToolbox = Join-Path $env:USERPROFILE '.omp\agent\seep-toolbox\android'
+    $repoRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
     $candidates = @(
         (Join-Path $root "bin\$Name.cmd"),
         (Join-Path $root "frida-env\Scripts\$Name.exe"),
         (Join-Path $root "aotopsy\$Name.exe"),
         (Join-Path $root "$Name\bin\$Name.bat"),
-        (Join-Path $root "$Name.exe")
+        (Join-Path $root "$Name.exe"),
+        (Join-Path $ompToolbox "venv\Scripts\$Name.exe"),
+        (Join-Path $ompToolbox "bin\$Name.cmd"),
+        (Join-Path $repoRoot "Tool\aotopsy\$Name.exe")
     )
+    if (-not [string]::IsNullOrWhiteSpace($env:SEEP_EXTRA_TOOLBOX)) {
+        $extra = $env:SEEP_EXTRA_TOOLBOX.Trim()
+        $candidates += @(
+            (Join-Path $extra "frida\venv\Scripts\$Name.exe"),
+            (Join-Path $extra "bin\$Name.bat"),
+            (Join-Path $extra "bin\$Name.exe")
+        )
+    }
 
     foreach ($c in $candidates) {
         if (Test-Path -LiteralPath $c) { return $c }
