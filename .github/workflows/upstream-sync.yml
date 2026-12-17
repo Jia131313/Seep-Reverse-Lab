@@ -42,7 +42,7 @@ jobs:
 
       - name: Run Boundary Unit Tests
         run: |
-          python setup/test_sync_upstream.py
+          python seep-lab/setup/test_sync_upstream.py
 
       - name: Process Upstream Targets
         env:
@@ -62,7 +62,7 @@ jobs:
 
             # 1. 检查是否有更新
             set +e
-            python setup/sync-upstream.py --target "$TARGET" --check-only
+            python seep-lab/setup/sync-upstream.py --target "$TARGET" --check-only
             CHECK_EXIT=$?
             set -e
 
@@ -78,15 +78,15 @@ jobs:
             git checkout -b "$BRANCH_NAME"
 
             # 执行定点拉取
-            python setup/sync-upstream.py --target "$TARGET"
+            python seep-lab/setup/sync-upstream.py --target "$TARGET"
 
             # 2. 严格校验文件改动范围（防外溢断言）
             echo "正在对 git 状态执行防外溢断言..."
             CHANGED_FILES=$(git status --porcelain | awk '{print $2}')
-            BOUNDARY="Tool/upstream/${TARGET}/"
+            BOUNDARY="seep-lab/Tool/upstream/${TARGET}/"
 
             for FILE in $CHANGED_FILES; do
-              if [[ "$FILE" != "$BOUNDARY"* && "$FILE" != "setup/.upstream-shas.json" ]]; then
+              if [[ "$FILE" != "$BOUNDARY"* && "$FILE" != "seep-lab/setup/.upstream-shas.json" ]]; then
                 echo "::error::[FATAL] 检测到文件改动外溢出目标目录: $FILE (期望前缀: $BOUNDARY)"
                 exit 1
               fi
@@ -94,7 +94,7 @@ jobs:
             echo "防外溢断言通过: 所有改动均严格局限在 $BOUNDARY 内！"
 
             # 3. 运行格式规范化
-            python setup/clean-format.py
+            python seep-lab/setup/clean-format.py
 
             # 4. 提交并推送
             git add .
@@ -110,7 +110,7 @@ jobs:
             git push origin "$BRANCH_NAME" --force
 
             # 5. 生成 PR 说明正文并创建独立 PR
-            python setup/sync-upstream.py --make-pr-body /tmp/pr_body.md --target "$TARGET"
+            python seep-lab/setup/sync-upstream.py --make-pr-body /tmp/pr_body.md --target "$TARGET"
 
             EXISTING_PR=$(gh pr list --head "$BRANCH_NAME" --json number --jq '.[0].number' 2>/dev/null || true)
             if [ -n "$EXISTING_PR" ]; then
